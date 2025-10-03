@@ -18,24 +18,23 @@ data "aws_vpc" "default" {
   default = true
 }
 
-# --- Optional: pick subnets by AZ ---
-data "aws_subnets" "by_az" {
-  count = var.subnet_id == "" && var.availability_zone != "" ? 1 : 0
-
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
-  }
-
+data "aws_subnets" "for_primary_az" {
   filter {
     name   = "availability-zone"
-    values = [var.availability_zone]
+    values = [var.primary_availability_zone]
+  }
+}
+
+data "aws_subnets" "for_secondary_az" {
+  filter {
+    name   = "availability-zone"
+    values = [var.secondary_availability_zone]
   }
 }
 
 # --- Fallback: any subnet in default VPC ---
 data "aws_subnets" "any" {
-  count = var.subnet_id == "" && var.availability_zone == "" ? 1 : 0
+  count = var.subnet_id == "" && var.primary_availability_zone == "" ? 1 : 0
 
   filter {
     name   = "vpc-id"
@@ -43,25 +42,16 @@ data "aws_subnets" "any" {
   }
 }
 
-# --- Decide the subnet id ---
 locals {
-  chosen_subnet_id = var.subnet_id != "" ? var.subnet_id : (
-    var.availability_zone != "" ?
-    tolist(data.aws_subnets.by_az[0].ids)[0] :
-    tolist(data.aws_subnets.any[0].ids)[0]
-  )
+  primary_subnet_id = data.aws_subnets.for_primary_az.ids[0]
+
+  secondary_subnet_id = data.aws_subnets.for_secondary_az.ids[0]
+
   ssh_cidr = var.ssh_allowed_cidr != "" ? var.ssh_allowed_cidr : var.allowed_cidr
-
-  nlb_subnets = distinct(concat(
-    var.private_subnet_ids,
-    [local.chosen_subnet_id]
-  ))
-
 }
 
-# --- Get details of chosen subnet ---
-data "aws_subnet" "chosen" {
-  id = local.chosen_subnet_id
+data "aws_subnet" "weaviate_subnet" {
+  id = local.primary_subnet_id
 }
 
 # --- Latest Amazon Linux 2023 AMI ---
@@ -77,7 +67,7 @@ data "aws_ami" "al2023" {
 
 # --- Security Group ---
 resource "aws_security_group" "weaviate_sg" {
-  name        = "${var.name_prefix}-sg"
+  name        = "${var.weaviate_name_prefix}-sg"
   description = "Allow 8080 from allowed CIDR; optional SSH"
   vpc_id      = data.aws_vpc.default.id
 
@@ -119,7 +109,7 @@ resource "aws_security_group" "weaviate_sg" {
   }
 
   tags = {
-    Name = "${var.name_prefix}-sg"
+    Name = "${var.weaviate_name_prefix}-sg"
   }
 }
 
@@ -136,7 +126,7 @@ data "aws_iam_policy_document" "ec2_assume" {
 }
 
 resource "aws_iam_role" "weaviate_role" {
-  name               = "${var.name_prefix}-ec2-role"
+  name               = "${var.weaviate_name_prefix}-ec2-role"
   assume_role_policy = data.aws_iam_policy_document.ec2_assume.json
 }
 
@@ -148,7 +138,7 @@ data "aws_iam_policy_document" "secrets_read" {
 }
 
 resource "aws_iam_policy" "secrets_read" {
-  name        = "${var.name_prefix}-secrets-read"
+  name        = "${var.weaviate_name_prefix}-secrets-read"
   description = "Allow EC2 to read OpenAI API key from Secrets Manager"
   policy      = data.aws_iam_policy_document.secrets_read.json
 }
@@ -159,7 +149,7 @@ resource "aws_iam_role_policy_attachment" "attach_secrets_read" {
 }
 
 resource "aws_iam_instance_profile" "weaviate_profile" {
-  name = "${var.name_prefix}-instance-profile"
+  name = "${var.weaviate_name_prefix}-instance-profile"
   role = aws_iam_role.weaviate_role.name
 }
 
@@ -178,8 +168,8 @@ resource "aws_instance" "weaviate" {
   ami           = data.aws_ami.al2023.id
   instance_type = var.instance_type
 
-  subnet_id         = data.aws_subnet.chosen.id
-  availability_zone = data.aws_subnet.chosen.availability_zone
+  subnet_id         = data.aws_subnet.weaviate_subnet.id
+  availability_zone = data.aws_subnet.weaviate_subnet.availability_zone
 
   vpc_security_group_ids      = [aws_security_group.weaviate_sg.id]
   associate_public_ip_address = true
@@ -202,9 +192,9 @@ resource "aws_instance" "weaviate" {
   user_data_replace_on_change = true
 
   tags = {
-    Name           = "${var.name_prefix}-ec2"
-    SubnetSelected = data.aws_subnet.chosen.id
-    SubnetAZ       = data.aws_subnet.chosen.availability_zone
-    SubnetCIDR     = data.aws_subnet.chosen.cidr_block
+    Name           = "${var.weaviate_name_prefix}-ec2"
+    SubnetSelected = data.aws_subnet.weaviate_subnet.id
+    SubnetAZ       = data.aws_subnet.weaviate_subnet.availability_zone
+    SubnetCIDR     = data.aws_subnet.weaviate_subnet.cidr_block
   }
 }

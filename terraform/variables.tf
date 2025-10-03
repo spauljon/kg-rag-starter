@@ -33,7 +33,7 @@ variable "root_volume_size_gb" {
   default     = 20
 }
 
-variable "name_prefix" {
+variable "weaviate_name_prefix" {
   description = "Name prefix for resources (used in tags and IAM role names)"
   type        = string
   default     = "weaviate"
@@ -56,8 +56,14 @@ variable "subnet_id" {
   default     = ""
 }
 
-variable "availability_zone" {
-  description = "Optional: if subnet_id is empty, pick a subnet in this AZ"
+variable "primary_availability_zone" {
+  description = "Primary AZ"
+  type        = string
+  default     = ""
+}
+
+variable "secondary_availability_zone" {
+  description = "Secondary AZ"
   type        = string
   default     = ""
 }
@@ -119,3 +125,15 @@ variable "vpc_cidr_for_sg" {
   type        = string
 }
 
+## neptune section
+variable "rag_name_prefix" {
+  description = "Prefix for Neptune resources"
+  type        = string
+  default     = "rag"
+}
+
+variable "neptune_instance_class" {
+  description = "Neptune instance class"
+  type        = string
+  default     = "db.r6g.large"
+}

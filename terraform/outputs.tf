@@ -1,16 +1,16 @@
 # --- Outputs ---
 output "derived_subnet_id" {
-  value       = data.aws_subnet.chosen.id
+  value       = data.aws_subnet.weaviate_subnet.id
   description = "Chosen subnet ID"
 }
 
 output "derived_availability_zone" {
-  value       = data.aws_subnet.chosen.availability_zone
+  value       = data.aws_subnet.weaviate_subnet.availability_zone
   description = "Availability Zone of chosen subnet"
 }
 
 output "derived_subnet_cidr" {
-  value       = data.aws_subnet.chosen.cidr_block
+  value       = data.aws_subnet.weaviate_subnet.cidr_block
   description = "CIDR block of chosen subnet"
 }
 
@@ -37,5 +37,16 @@ output "weaviate_internal_fqdn" {
 output "weaviate_nlb_dns_name" {
   description = "AWS-provided DNS name of the internal NLB"
   value       = aws_lb.weaviate_nlb.dns_name
+}
+
+## neptune
+output "neptune_endpoint" {
+  description = "Writer endpoint (HTTPS 8182)"
+  value       = aws_neptune_cluster.graph_db.endpoint
+}
+
+output "neptune_reader_endpoint" {
+  description = "Reader endpoint (HTTPS 8182)"
+  value       = aws_neptune_cluster.graph_db.reader_endpoint
 }
 

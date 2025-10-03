@@ -21,7 +21,7 @@ resource "aws_lb" "weaviate_nlb" {
   name               = "weaviate-nlb"
   load_balancer_type = "network"
   internal           = true
-  subnets            = local.nlb_subnets
+  subnets            = [data.aws_subnet.weaviate_subnet.id]
 
   enable_deletion_protection = false
 }
