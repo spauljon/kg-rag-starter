@@ -85,7 +85,7 @@ resource "aws_iam_role_policy" "bastion_neptunedata" {
   })
 }
 
-resource "aws_instance" "bastion_ssh" {
+resource "aws_instance" "rag_bastion" {
   ami                         = data.aws_ami.al2023.id
   instance_type               = "t3.micro"
   subnet_id                   = local.primary_subnet_id
@@ -100,8 +100,8 @@ resource "aws_instance" "bastion_ssh" {
     dnf -y install bind-utils nmap-ncat
   BASH
 
-  tags = { Name = "${var.rag_name_prefix}-bastion-ssh" }
+  tags = { Name = "${var.rag_name_prefix}-bastion" }
 }
 output "bastion_ssh_public_ip" {
-  value = aws_instance.bastion_ssh.public_ip
+  value = aws_instance.rag_bastion.public_ip
 }

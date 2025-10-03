@@ -64,6 +64,7 @@ resource "aws_neptune_cluster" "graph_db" {
   preferred_maintenance_window = "sun:09:00-sun:10:00"
   deletion_protection          = false
   apply_immediately            = true
+  skip_final_snapshot          = true
 
   tags = {
     Name = "${var.rag_name_prefix}-neptune-cluster"
@@ -78,6 +79,7 @@ resource "aws_neptune_cluster_instance" "writer" {
   apply_immediately            = true
   promotion_tier               = 1
   neptune_parameter_group_name = aws_neptune_parameter_group.graph_db.name
+  skip_final_snapshot          = true
 
   tags = {
     Name = "${var.rag_name_prefix}-neptune-writer-1"
